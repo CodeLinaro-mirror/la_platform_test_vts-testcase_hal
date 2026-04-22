@@ -46,6 +46,7 @@ import org.junit.runner.RunWith;
 public final class VtsAidlUsbHostTest extends BaseHostJUnit4Test {
     public static final String TAG = VtsAidlUsbHostTest.class.getSimpleName();
 
+    private static final String FEATURE_USB_ACCESSORY = "android.hardware.usb.accessory";
     private static final String HAL_SERVICE = "android.hardware.usb.IUsb/default";
     private static final long CONN_TIMEOUT = 29000;
     // Extra time to wait for device to be available after being NOT_AVAILABLE state.
@@ -243,6 +244,9 @@ public final class VtsAidlUsbHostTest extends BaseHostJUnit4Test {
         Assume.assumeTrue("Skip on devices with kernel version "
                         + osVersion + " less than 6.18 ",
                 isKernelVersionAtLeast(osVersion, 6,18));
+
+        Assume.assumeTrue("Skip on devices without FEATURE_USB_ACCESSORY",
+                mDevice.hasFeature(FEATURE_USB_ACCESSORY));
     }
 
     private boolean isKernelVersionAtLeast(String osVersion,
@@ -253,7 +257,7 @@ public final class VtsAidlUsbHostTest extends BaseHostJUnit4Test {
                               .format(osVersion), m1.find());
         return Integer.parseInt(m1.group(1)) > major
                 || (Integer.parseInt(m1.group(1)) == major
-                && Integer.parseInt(m1.group(2)) > minor);
+                && Integer.parseInt(m1.group(2)) >= minor);
     }
 
     private String getSelinuxLabelForFile(String filePath) throws Exception {
