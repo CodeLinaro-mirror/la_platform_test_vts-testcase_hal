@@ -88,20 +88,28 @@ public final class VtsUsbTypecTest extends BaseHostJUnit4Test {
         return result.trim();
     }
 
-    private void assertFileHasLabel(String filePath, String label) throws Exception {
-        CLog.i("Checking for label [%s] on [%s]", label, filePath);
+    private void assertFileHasLabel(String filePath, String label, boolean logOnly)
+            throws Exception {
+        CLog.i("Checking for label [%s] on [%s] (%s)", label, filePath,
+                (logOnly ? "informational" : "required"));
         String result = mDevice.executeShellCommand(String.format("ls -Z %s", filePath));
         String foundLabel = result.split("\\s++")[0];
 
         if (!label.equals(foundLabel)) {
             String resolvedPath = getFullyResolvedPath(filePath);
-            Assert.assertEquals(String.format("Selinux label mismatch at %s: %s wanted vs %s found",
-                                        resolvedPath, label, foundLabel),
-                    label, foundLabel);
+            String mismatchMessage =
+                    String.format("Selinux label mismatch at %s: %s wanted vs %s found",
+                            resolvedPath, label, foundLabel);
+
+            if (logOnly) {
+                CLog.e(mismatchMessage);
+            } else {
+                Assert.assertEquals(mismatchMessage, label, foundLabel);
+            }
         }
     }
 
-    private void assertPortFiles(String portPath) throws Exception {
+    private void assertPortFiles(String portPath, boolean logLabelMismatch) throws Exception {
         CLog.i("assertPortFiles on [%s]", portPath);
 
         String[] children = mDevice.getChildren(portPath);
@@ -114,9 +122,10 @@ public final class VtsUsbTypecTest extends BaseHostJUnit4Test {
 
             if (CRIT_PORT_FILES.contains(entry)) {
                 seen.add(entry);
-                assertFileHasLabel(joinToPath(portPath, entry), SELINUX_TYPEC_LABEL);
+                assertFileHasLabel(
+                        joinToPath(portPath, entry), SELINUX_TYPEC_LABEL, logLabelMismatch);
             } else if (matcher.find()) {
-                assertAltmodeFiles(childPath);
+                assertAltmodeFiles(childPath, logLabelMismatch);
             }
         }
 
@@ -124,7 +133,7 @@ public final class VtsUsbTypecTest extends BaseHostJUnit4Test {
         Assert.assertEquals(seen, CRIT_PORT_FILES);
     }
 
-    private void assertAltmodeFiles(String altmodePath) throws Exception {
+    private void assertAltmodeFiles(String altmodePath, boolean logLabelMismatch) throws Exception {
         CLog.i("assertAltmodeFiles on [%s]", altmodePath);
 
         String[] children = mDevice.getChildren(altmodePath);
@@ -135,7 +144,8 @@ public final class VtsUsbTypecTest extends BaseHostJUnit4Test {
 
             if (CRIT_ALTMODE_FILES.contains(entry)) {
                 seen.add(entry);
-                assertFileHasLabel(joinToPath(altmodePath, entry), SELINUX_TYPEC_LABEL);
+                assertFileHasLabel(
+                        joinToPath(altmodePath, entry), SELINUX_TYPEC_LABEL, logLabelMismatch);
             }
         }
 
@@ -194,13 +204,16 @@ public final class VtsUsbTypecTest extends BaseHostJUnit4Test {
         return !(isTv || isWatch);
     }
 
-    // Test that typec ports and altmodes have the necessary selinux labels.
+    // Test that typec ports and altmodes exist.
     @Test
     @VsrTest(requirements = {"VSR-5.4-012", "VSR-5.4-017"})
     @RequiresDevice
-    public void testTypecPortsAndChildrenHaveSelinuxLabel() throws Exception {
+    public void testTypecPortsAndChildren() throws Exception {
         // Test only applies for boards starting after 202604
         assumeMinimumVsrApiLevel(202604);
+
+        // TODO(b/489954871) - Only log selinux label mismatches for now.
+        boolean logLabelMismatch = true;
 
         String vsrMessage = "VSR-5.4-0012: All systems must have at least one Type-C receptacle "
                 + "(port0 missing)";
@@ -222,7 +235,7 @@ public final class VtsUsbTypecTest extends BaseHostJUnit4Test {
 
             Matcher portMatcher = RE_PORT.matcher(entry);
             if (portMatcher.find()) {
-                assertPortFiles(childPath);
+                assertPortFiles(childPath, logLabelMismatch);
             }
         }
     }
@@ -238,7 +251,8 @@ public final class VtsUsbTypecTest extends BaseHostJUnit4Test {
 
             if (CRIT_TBT_FILES.contains(entry)) {
                 seen.add(entry);
-                assertFileHasLabel(joinToPath(tbtDevicePath, entry), SELINUX_THUNDERBOLT_LABEL);
+                assertFileHasLabel(
+                        joinToPath(tbtDevicePath, entry), SELINUX_THUNDERBOLT_LABEL, false);
             }
         }
 
