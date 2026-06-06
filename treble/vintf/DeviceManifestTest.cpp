@@ -41,7 +41,7 @@ void DeviceManifestTest::SetUp() {
       << "Failed to get vendor HAL manifest." << endl;
 }
 
-// @VsrTest = TODO(FIXME) We need to add this to VSR/GMS somewhere explicitly
+// @VsrTest = GMS-VSR-3.2-015
 TEST(FrameworkSupportTest, VendorApiLevel) {
   // Android vendor implementations from Level::V onward have three
   // additional years of upgrade support!
@@ -62,6 +62,8 @@ TEST(FrameworkSupportTest, VendorApiLevel) {
            {Level::B, Level::V, Level::U, Level::T, Level::S}},
           {37 /* Android C */,
            {Level::C, Level::B, Level::V, Level::U, Level::T}},
+          {38 /* Android D */,
+           {Level::D, Level::C, Level::B, Level::V, Level::U}},
       };
   // clang-format on
   uint64_t boardApiLevel = GetBoardApiLevel();
@@ -72,28 +74,28 @@ TEST(FrameworkSupportTest, VendorApiLevel) {
     ASSERT_NE(boardApiLevel, 0u)
         << "Device's board API level cannot be determined.";
   }
+
+  auto boardFcmLevel = GetFcmVersionFromApiLevel(boardApiLevel);
+  ASSERT_RESULT_OK(boardFcmLevel);
   uint64_t buildVersionSdk =
       android::base::GetUintProperty<uint64_t>("ro.build.version.sdk", 0);
 
   if (auto it = kSupportedVendorLevelPerSdkLevel.find(buildVersionSdk);
       it != kSupportedVendorLevelPerSdkLevel.end()) {
-    if (!it->second.contains(static_cast<Level>(boardApiLevel))) {
+    if (!it->second.contains(*boardFcmLevel)) {
       // During development it's common for devices to implement a newer vendor
       // API level before bumping the SDK API level. So if this is not a REL
       // device, also check the next SDKs supported vendor API levels.
+      // Note: this relies on the SDK levels always increasing in value.
       if (android::base::GetProperty("ro.build.version.codename", "") !=
           "REL") {
-        auto nextSdkVersion = buildVersionSdk + 1;
-        if (auto it = kSupportedVendorLevelPerSdkLevel.find(nextSdkVersion);
-            it != kSupportedVendorLevelPerSdkLevel.end()) {
-          if (it->second.contains(static_cast<Level>(boardApiLevel))) {
+        while (++it != kSupportedVendorLevelPerSdkLevel.end()) {
+          if (it->second.contains(*boardFcmLevel)) {
             return;
           }
-        } else {
-          FAIL()
-              << "VTS testcase failure! We are not yet prepared for the next "
-              << "version of Android. This requires a test fix.";
         }
+        FAIL() << "VTS testcase failure! We are not yet prepared for the next "
+               << "version of Android. This requires a test fix.";
       }
 
       std::string acceptedBoardApis = android::base::Join(it->second, ",");
@@ -101,12 +103,12 @@ TEST(FrameworkSupportTest, VendorApiLevel) {
           "This build is using a version of Android (" +
           std::to_string(buildVersionSdk) +
           ") that no longer supports this board API level (" +
-          std::to_string(boardApiLevel) +
+          std::to_string(static_cast<size_t>(*boardFcmLevel)) +
           "). This means we no longer support building the vendor image "
           "from source code that is this old. The board API level must "
           "be increased for this upgrade to one of " +
           acceptedBoardApis;
-      if (GetVendorApiLevel() <= static_cast<uint64_t>(Level::B)) {
+      if (GetVendorApiLevel() <= static_cast<size_t>(Level::B)) {
         std::cout << "[  WARNING ] " << failMessage << std::endl;
       } else {
         ADD_FAILURE() << failMessage;
@@ -401,6 +403,50 @@ TEST_F(DeviceManifestTest, AudioHal) {
       << "Device must have both Audio Core and Effect HALs of the same type";
   EXPECT_TRUE(has_hidl_core || has_aidl_core)
       << "Device must have either Audio HIDL HAL or AIDL HAL";
+}
+
+static bool IsEmulator() {
+  if (android::base::GetBoolProperty("ro.boot.qemu", false) ||
+      android::base::GetBoolProperty("ro.kernel.qemu", false)) {
+    return true;
+  }
+  std::string device = android::base::GetProperty("ro.product.device", "");
+  std::string model = android::base::GetProperty("ro.product.model", "");
+  std::string name = android::base::GetProperty("ro.product.name", "");
+  std::string hardware = android::base::GetProperty("ro.hardware", "");
+
+  return android::base::StartsWith(device, "vsoc_") ||
+         android::base::StartsWith(model, "Cuttlefish ") ||
+         android::base::StartsWith(name, "cf_") ||
+         android::base::StartsWith(name, "aosp_cf_") ||
+         android::base::StartsWith(hardware, "cutf") ||
+         android::base::StartsWith(hardware, "ranchu");
+}
+
+// Devices with Vendor API level 202604+ that support device mode (have a UDC)
+// must have the AIDL USB Gadget HAL.
+// @VsrTest = VSR-5.4-027
+TEST_F(DeviceManifestTest, UsbGadgetHal) {
+  if (IsEmulator()) {
+    GTEST_SKIP() << "Skip test on emulator";
+  }
+
+  uint64_t vendor_api_level = GetVendorApiLevel();
+  if (vendor_api_level < 202604) {
+    GTEST_SKIP() << "USB Gadget AIDL HAL is only required on Vendor API level "
+                    "202604 or later (current: "
+                 << vendor_api_level << ")";
+  }
+
+  std::string controller = android::base::GetProperty("sys.usb.controller", "");
+  if (controller.empty()) {
+    GTEST_SKIP() << "Device does not support USB device mode (no UDC)";
+  }
+
+  ASSERT_TRUE(vendor_manifest_->hasAidlInstance("android.hardware.usb.gadget",
+                                                "IUsbGadget", "default"))
+      << "Device must have the android.hardware.usb.gadget.IUsbGadget/default "
+         "HAL";
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SingleHidlTest);
