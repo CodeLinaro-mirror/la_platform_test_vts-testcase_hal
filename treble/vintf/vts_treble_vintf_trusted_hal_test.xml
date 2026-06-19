@@ -41,6 +41,8 @@
         <!--Note: the first run-command shall not expect the background command to have started -->
         <option name="run-bg-command" value="sh /data/local/tmp/trusty_test_vm/trusty-vm-launcher.sh" />
         <option name="run-command" value="sh /data/local/tmp/trusty_test_vm/trusty-wait-ready.sh" />
+        <!-- Wait three seconds for the VM to fully launch to reduce test flakiness -->
+        <option name="run-command" value="sleep 3" />
         <option name="teardown-command" value="sh /data/local/tmp/trusty_test_vm/trusty-vm-kill.sh" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.GTest" >
