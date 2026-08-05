@@ -21,7 +21,6 @@ package {
 java_test_host {
     name: "VtsHalUsbGadgetV1_2HostTest",
     libs: [
-        "compatibility-host-util",
         "tradefed",
     ],
 
