@@ -18,6 +18,8 @@
         <!--Skip the test when trusty VM is not enabled. -->
         <option name="run-command"
            value="(getprop trusty.security_vm.enabled | grep 1) || (getprop trusty.widevine_vm.enabled | grep 1)" />
+        <!--Skip the test on desktop. -->
+        <option name="run-command" value="getprop ro.build.characteristics | grep -v desktop" />
     </object>
     <target_preparer class="com.android.tradefed.targetprep.RootTargetPreparer"/>
     <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
