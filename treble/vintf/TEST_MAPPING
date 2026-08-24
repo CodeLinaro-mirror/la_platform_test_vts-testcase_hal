@@ -1,24 +1,54 @@
 {
   "presubmit": [
     {
-      "name": "vts_treble_vintf_framework_test"
+      "name": "vts_treble_vintf_framework_test",
+      "options": [
+        {
+          "coverage-flush": "false"
+        }
+      ]
     },
     {
-      "name": "vts_treble_vintf_vendor_test"
+      "name": "vts_treble_vintf_vendor_test",
+      "options": [
+        {
+          "coverage-flush": "false"
+        }
+      ]
     },
     {
-      "name": "vts_treble_no_hidl"
+      "name": "vts_treble_no_hidl",
+      "options": [
+        {
+          "coverage-flush": "false"
+        }
+      ]
     }
   ],
   "hwasan-postsubmit": [
     {
-      "name": "vts_treble_vintf_framework_test"
+      "name": "vts_treble_vintf_framework_test",
+      "options": [
+        {
+          "coverage-flush": "false"
+        }
+      ]
     },
     {
-      "name": "vts_treble_vintf_vendor_test"
+      "name": "vts_treble_vintf_vendor_test",
+      "options": [
+        {
+          "coverage-flush": "false"
+        }
+      ]
     },
     {
-      "name": "vts_treble_no_hidl"
+      "name": "vts_treble_no_hidl",
+      "options": [
+        {
+          "coverage-flush": "false"
+        }
+      ]
     }
   ]
 }
